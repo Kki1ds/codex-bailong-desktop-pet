@@ -1,4 +1,4 @@
-"""Per-platform user folders.
+"""Per-platform user folders and program root.
 
 Windows and Linux keep the original LOCALAPPDATA expression unchanged. Only
 macOS, where LOCALAPPDATA is normally unset, falls back to Application Support.
@@ -66,8 +66,15 @@ def background_python():
     return Path(sys.executable).with_name('pythonw.exe') if WINDOWS else Path(sys.executable)
 
 def app_root():
-    """Folder holding app/ and outputs/: the source tree, the Windows install folder, or a macOS bundle's Resources."""
+    """Folder holding app/ and outputs/: the source tree, the frozen program folder, or a macOS bundle's Resources.
+
+    Windows and Linux keep the original expression unchanged:
+    Path(sys.executable).resolve().parent if frozen else Path(__file__).resolve().parents[1]
+    """
     if getattr(sys,'frozen',False):
         exe=Path(sys.executable).resolve()
-        return exe.parents[1]/'Resources' if MACOS and exe.parent.name=='MacOS' else exe.parent
+        # Only a real Name.app/Contents/MacOS layout maps to Contents/Resources;
+        # a plain folder that happens to be called MacOS keeps the executable folder.
+        bundle=exe.parent.name=='MacOS' and exe.parents[1].name=='Contents' and exe.parents[2].suffix=='.app'
+        return exe.parents[1]/'Resources' if MACOS and bundle else exe.parent
     return Path(__file__).resolve().parents[1]
