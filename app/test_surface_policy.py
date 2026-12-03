@@ -23,6 +23,23 @@ class SurfaceSettingsTests(unittest.TestCase):
         independent=surface_settings(larger,dict(link_surface_scale=False,scale=.8))
         self.assertEqual(independent['card_scale'],1.2)
 
+    def test_topmost_roots_rejoin_only_during_stable_status(self):
+        from surface_policy import SurfacePolicy
+        transition=SimpleNamespace(preparing=False,running=False,landing=SimpleNamespace(image=None))
+        bubble=SimpleNamespace(panel_page='status',isVisible=lambda:True,winId=lambda:2,size_transition=transition)
+        pet=SimpleNamespace(settings={'window_layer':'top'},bubble=bubble,isVisible=lambda:True,winId=lambda:1,
+                            _video_yielded=False,_fullscreen_yielded=False)
+        policy=SimpleNamespace(pet=pet,api=Mock())
+        SurfacePolicy.stack_roots(policy)
+        policy.api.stack_topmost_below.assert_called_once_with(1,2)
+        policy.api.reset_mock()
+        transition.running=True
+        SurfacePolicy.stack_roots(policy)
+        transition.running=False
+        pet._video_yielded=True
+        SurfacePolicy.stack_roots(policy)
+        policy.api.stack_topmost_below.assert_not_called()
+
 
 class SurfaceUiTests(unittest.TestCase):
     setUp=fixture.InteractionTests.setUp
@@ -38,7 +55,8 @@ class SurfaceUiTests(unittest.TestCase):
             self.assertFalse(widget.windowFlags()&(Qt.WindowType.WindowStaysOnBottomHint|Qt.WindowType.WindowStaysOnTopHint))
         p.apply_settings(dict(window_layer='top'),save=False)
         self.assertTrue(b.windowFlags()&Qt.WindowType.WindowStaysOnTopHint)
-        api=SimpleNamespace(foreground=Mock(return_value=15),window_pid=Mock(side_effect=lambda hwnd:hwnd+100))
+        api=SimpleNamespace(foreground=Mock(return_value=15),window_pid=Mock(side_effect=lambda hwnd:hwnd+100),
+                            stack_topmost_below=Mock(return_value=True))
         p._materials_missing=False;p.apply_surface_visibility()
         with patch.object(p.surface_policy,'api',api),patch('desktop_services.codex_desktop_process',side_effect=lambda pid:pid==115) as codex:
             p.surface_policy.poll_focus();self.assertTrue(p.isVisible());self.assertTrue(b.isVisible())
@@ -161,14 +179,16 @@ class SurfaceUiTests(unittest.TestCase):
         pop=r.project_view._cost_actions
         self.assertTrue(pop.isVisible());self.assertTrue(button.isChecked())
         QTest.mouseClick(button,Qt.MouseButton.LeftButton)
-        self.assertFalse(pop.isVisible());self.assertFalse(button.isChecked())
+        self.assertFalse(button.isChecked())
+        pop.animation.setCurrentTime(pop.animation.duration());self.assertFalse(pop.isVisible())
         QTest.mouseClick(button,Qt.MouseButton.LeftButton)
         pop.native=SimpleNamespace(foreground=lambda:2,mouse_button_down=lambda:False)
         pop.foreground=1;pop.check_outside()
         self.assertFalse(pop.isVisible());self.assertFalse(button.isChecked())
         QTest.mouseClick(button,Qt.MouseButton.LeftButton)
         QTest.mouseClick(r.page_buttons['overview'],Qt.MouseButton.LeftButton)
-        self.assertFalse(pop.isVisible());self.assertFalse(button.isChecked());self.assertEqual(r.page,'overview')
+        self.assertFalse(button.isChecked());self.assertEqual(r.page,'overview')
+        pop.animation.setCurrentTime(pop.animation.duration());self.assertFalse(pop.isVisible())
 
 
 if __name__=='__main__':unittest.main()

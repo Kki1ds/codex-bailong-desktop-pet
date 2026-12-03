@@ -2,6 +2,17 @@
 
 给接手维护 macOS 社区版的人（或 Claude）。用户手册见 [MACOS.md](MACOS.md)；上游遗留的 HANDOFF.md / AGENTS.md 针对 Windows 版，不适用于 macOS 发布。
 
+## 1.10.0 同步（2026-12-03）
+
+- 分支 `codex/macos-1.10.0` 合并上游 main `96c3c02`（发布标签 v1.10.0 为 `9394b91`），Mac 版本由 `version.py` 推出 1.10.0-mac.1。尚未构建、发布或合入 fork main。
+- 上游已收下 PR #30、#31：`platform_paths.app_root()`（只有真实 `Name.app/Contents/MacOS` 才映射到 Resources）、`storage_locations.system_alias()`、`typography` 的 Mac 备用字体、FFmpeg 选择框和 afplay 点击音效，合并时这些地方都以上游实现为准。`platform_paths.py` 只在上游函数之外叠加 fork 的 `install_root`、LaunchAgent 系列和 `background_python`。
+- 上游 v1.10.0 在置顶时用 `WindowAPI.stack_topmost_below` 把人物和卡片保持在相邻层级，并在 `record_state` 里定时修正。Mac 由 AppKit 窗口层级和 `can_raise_bubble` 处理置顶，所以 `stack_roots` 先判断 `self.api is None`，再走 Mac 分支，置顶时直接返回；`sync_attached_panel_stack` 对没有 Windows API 的置顶同样直接返回。这个顺序还能让上游用假对象构造的 `test_surface_policy` 不用改。
+- 托盘菜单改用上游的 `popup_motion.ContextMenu`，同时保留 Mac 菜单栏只在双击时恢复的规则。菜单栏菜单走原生 NSMenu，还没在真机上点开核对。
+- 上游新增的 `native_coordinates` 只用 Win32 API，所有调用点都有 `sys.platform=='win32'` 判断。`requirements-enhanced.txt` 里 `comtypes` 已限定为 Windows 安装。
+- 合并后有 4 个共享文件被 `ignore-cr-at-eol` 合成了混合换行，按上游改回 LF。与 upstream 相比，`git diff --stat` 和加 `--ignore-cr-at-eol` 的结果一致。
+- 验证：`check_source.py --macos` 99 组、1156 项通过；`compileall` 通过；隔离 LOCALAPPDATA 的源码启动 12 秒后仍在运行，错误日志为空，主目录没有生成 BailongEnhanced。`test_surface_policy` 测试收尾时会打印 `DesktopPet already deleted`，纯上游代码在 Mac 上同样会出现，不影响结果。
+- 发布前还要做：原生窗口三档层级和置顶下人物、卡片的前后顺序，菜单栏菜单，全屏让位，冻结包和 DMG，以及额度估算新界面在 Mac 上的显示。
+
 ## 1.8.0 同步（2026-11-18）
 
 - 1.8.0-mac.1 合并上游 main `752f0893`，对应发布标签 v1.8.0（`cb130091`）。fork PR #4 已合入，预发布标签指向 `5f8b2bc`。两份附件已匿名下载核验，见 [验收记录](releases/v1.8.0-mac.1.md)。
@@ -50,7 +61,8 @@
 
 - 本仓库是上游 Wunsch2048/codex-bailong-desktop-pet 的 fork。`main` = 上游代码 + macOS 移植 + macOS 版 README。
 - 保留 Windows 与上游的全部文件，便于干净同步；个人调整用配置隐藏，不删除代码。
-- `macos-1-platform`、`macos-2-window`、`macos-3-build` 三个分支对应上游 PR #7 至 #9（仍开放）。`macos-3-build` 被上游 README 链接过：不要 force-push，不要删除这三个分支。
+- `macos-1-platform`、`macos-2-window`、`macos-3-build` 三个分支对应上游 PR #7 至 #9，已于 2026-10-25 被上游关闭。`macos-3-build` 被上游 README 链接过：不要 force-push，不要删除这三个分支。
+- 上游作者在 issue #5 中邀请基于最新 main 分批合入 macOS 源码，约定顺序为路径、窗口行为、构建脚本与文档。路径一批已作为 #28、#30、#31 合入；DMG 继续在本 fork 发布。
 - 终端里的 `gh` 默认仓库可能指向上游，务必带 `-R Kki1ds/codex-bailong-desktop-pet`。
 
 ## 维护策略
@@ -72,10 +84,12 @@
 ## 合并时必须保留的 Mac 专属代码
 
 - `KeychainStore.read()` / `remove()`（闲聊密钥走登录钥匙串）。
-- `typography.py` 中的 `platform_paths.app_root()`（冻结应用的资源路径）。
+- `typography.py` 中的 `platform_paths.app_root()`（冻结应用的资源路径；上游已合入，确认没有被改回 `Path(__file__)` 即可）。
 - `codex_connection.wsl_supported()` 守卫：macOS 上不显示、不使用 WSL 来源，不调用 wsl.exe。
 - `FullScreenGuard`：跳过 `AquaAppearanceHelper`，并跳过所有者位于 `/System/Library` 下的窗口（否则切换外观时的淡入淡出会误触发让位）。
 - `desktop_services.py` 的分支顺序：先 macOS，再 WSL，最后 Windows；`update_controller.py` 的 macOS UNSUPPORTED 守卫（应用内更新在 macOS 关闭）。
+- `surface_policy.stack_roots`：先判断 `self.api is None` 再走 Mac 分支，Mac 置顶时直接返回，其余层级调用 `mac_native.stack_card`；`desktop.sync_attached_panel_stack` 在没有 Windows API 且置顶时直接返回。上游的 `stack_topmost_below` 只给 Windows 用。
+- `desktop.py` 托盘：Mac 菜单栏图标只在双击时 `recover()`，单击用于打开菜单。上游改托盘菜单类型时保留这个 `reasons` 判断。
 - 应用标识 `BUNDLE_ID = io.github.wunsch2048.bailong-enhanced`（在 `platform_paths.py`），不要改，否则登录项、钥匙串授权和数据目录都会受影响。
 
 ## 已报给上游、fork 暂自行修复的共用代码
@@ -94,5 +108,5 @@
 
 - 签名：只有免费 Apple 开发者账号，没有 Developer ID，无法公证；发布的 dmg 为 ad-hoc 签名，用户需右键打开。
 - 云端（Linux）会话只能离屏跑测试，不能验证窗口行为；全屏让位、钥匙串、登录启动必须在真实 Mac 上由用户验收。
-- 上游已在 README 中指向本 fork 的 macOS 版，作者没有 Mac，不会合入 macOS 代码。
+- 上游已在 README 中指向本 fork 的 macOS 版。作者没有 Mac，只能核对 Windows 和 Linux 不受影响，所以分批合入的 PR 要把 Mac 逻辑放在平台判断里，并附 Windows、Linux CI 结果和 Mac 实测记录。
 - 性能结论按版本与场景重新测量；本次短场景数据见发布说明，不沿用旧版约 37% CPU 的记录。

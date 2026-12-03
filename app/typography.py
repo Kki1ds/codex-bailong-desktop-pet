@@ -7,8 +7,10 @@ from PySide6.QtGui import QFont,QFontDatabase,QGuiApplication
 
 LATIN_FAMILY='Chakra Petch'
 CHINESE_FAMILY='Noto Sans SC'
-# The bundled Noto face renders identically on both platforms; system faces are fallbacks only.
-FONT_FAMILIES=[LATIN_FAMILY,CHINESE_FAMILY,'PingFang SC','Hiragino Sans GB','Helvetica Neue','sans-serif'] if sys.platform=='darwin' else [LATIN_FAMILY,CHINESE_FAMILY,'Microsoft YaHei UI','Microsoft YaHei','Segoe UI','sans-serif']
+FONT_FAMILIES=[LATIN_FAMILY,CHINESE_FAMILY,'Microsoft YaHei UI','Microsoft YaHei','Segoe UI','sans-serif']
+if sys.platform=='darwin':
+    # The bundled faces come first on every platform; only the system fallbacks differ on macOS.
+    FONT_FAMILIES=[LATIN_FAMILY,CHINESE_FAMILY,'PingFang SC','Hiragino Sans GB','Helvetica Neue','sans-serif']
 FONT_CSS='font-family:'+','.join('"'+name+'"' for name in FONT_FAMILIES)+';font-weight:500;'
 from platform_paths import app_root
 ROOT=app_root()
