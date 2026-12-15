@@ -82,6 +82,16 @@ class UpgradeTests(unittest.TestCase):
         self.pet.quota_windows=[dict(name='5小时',remaining=64,resetsAt=None)]
         self.pet._refresh_tray_icon()
         self.assertIn('64%',self.pet.tray.toolTip());self.assertFalse(self.pet.tray_hover.watch.isActive())
+    def test_menu_bar_clicks_never_recover_and_menu_offers_recovery(self):
+        # A click only opens the native menu; recovery is the menu's own item.
+        from PySide6.QtWidgets import QSystemTrayIcon
+        reasons=QSystemTrayIcon.ActivationReason
+        with patch.object(self.pet,'recover') as recover:
+            for reason in (reasons.Unknown,reasons.Context,reasons.DoubleClick,reasons.Trigger,reasons.MiddleClick):
+                self.pet.tray.activated.emit(reason)
+        recover.assert_not_called()
+        self.pet.tray_menu.aboutToShow.emit()
+        self.assertIn('找回组件并关闭穿透',[a.text() for a in self.pet.tray_menu.actions()])
     def test_material_paths_accept_system_alias_but_reject_user_symlinks(self):
         from storage_locations import plain,data_dir
         self.assertEqual(plain(self.root),self.root.resolve())

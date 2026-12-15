@@ -2,12 +2,37 @@
 
 给接手维护 macOS 社区版的人（或 Claude）。用户手册见 [MACOS.md](MACOS.md)；上游遗留的 HANDOFF.md / AGENTS.md 针对 Windows 版，不适用于 macOS 发布。
 
+## 1.11.0 同步（2026-12-16）
+
+- 分支 `codex/macos-1.11.0` 在 fork main `bb16ec1`（含 PR #7 的 1.10.0 同步）上合并上游 main `f8577f5`（发布标签 v1.11.0 为 `bc3fc57`，期间还有 v1.10.1），Mac 版本由 `version.py` 推出 1.11.0-mac.1。1.10.0-mac.1 没有公开发布，下一个公开版直接用 1.11.0-mac.1。2026-12-16 经用户确认，通过 fork PR #8 以合并提交方式并入 main，尚未发布。合并时 Windows、Linux CI 通过，macOS 任务仍在排队等 GitHub 运行机器。
+- 6 处冲突的处理：
+  - `storage_locations.install_root`、`index_maintenance.plain`、`codex_startup` 的 `data_dir` 和 `install_root`：上游已改成跨平台写法（`default_data_dir()`、`system_alias` 加 `reparse`），以上游为准。fork 的 `platform_paths.install_root` 因此没有调用者，已删除。
+  - `desktop_settings`：沿用上游 `program_updates_supported` 的写法，保留 Mac 的「到本仓库 Releases 下载新版」提示。
+  - `tools/check_source.py`：上游在默认列表里加了 4 个模块，`--macos` 列表也一并加入，在 Mac 上都能通过。
+  - `test_conversation_navigation`：上游新增的两个 Windows 应用商店启动测试在 Mac 上跳过。
+- 自动合并后另需处理：
+  - `test_storage_locations` 的 `import sys` 被合并去掉了，已补回。
+  - `test_session_lifecycle_review` 新增的两个 Windows 启动测试在 macOS 上跳过，因为 Mac 通过 `codex_mac` 打开 Codex。Linux 仍照常运行。
+  - 上游把 `codex_connection.py`、`codex_live_status.py` 改成了 LF，fork 一侧也改回 LF。与 upstream 相比，`git diff --stat` 和加 `--ignore-cr-at-eol` 的结果一致。
+- 审计：fork 删掉的上游代码行与 1.10.0 相比没有增加，只有检查列表那一行换成了新写法。上游新增的 Win32 调用（`PeekNamedPipe`、`winreg`、PowerShell、应用商店启动）都在平台判断之后。Mac 的实时状态仍走 `_run_unix`，打开 Codex 和识别桌面进程走 `codex_mac`。这次没有新增菜单或弹窗类。
+- 验证：`check_source.py --macos` 110 组、1307 项通过，`compileall` 通过。真实 Cocoa 下的右键胶囊探针结果：菜单 7 项正常弹出；点「退出桌宠」后退出码为 0，错误日志为空；主目录没有生成 BailongEnhanced。探针拦截了 afplay，过程静音。
+- 测试包 `release/macos-1.11.0-20261216-004720`：`codesign --verify --deep --strict` 通过，sha256 校验通过，版本 1.11.0-mac.1，arm64，DMG 78,722,388 字节。包内的 `popup_motion` 带有 cocoa 判断，`platform_paths` 不再定义 `install_root`。用隔离数据目录冷启动冻结包，12 秒后仍在运行，错误日志为空。
+- 实机探针（2026-12-16）：在 M1 Pro 双屏上从源码启动，数据目录隔离，在进程内向真实 Cocoa 窗口发送事件，并用 `CGWindowListCopyWindowInfo` 读取系统的窗口顺序，全程拦截 afplay。
+  - 三档层级：置顶时卡片的 NSWindow 层级为 8，在其他 9 个普通窗口之前；普通为 0；置底为 -1，排在全部 9 个普通窗口之后。切回置顶后恢复 8。置顶时打开数据面板，面板层级为 8，排在卡片前面。
+  - 菜单栏菜单内容完整：查看状态、和白龙聊天…、桌宠设置…、隐藏全部组件、找回组件并关闭穿透、退出桌宠。
+  - 全屏让位：由另一个进程在卡片所在的屏幕上进入原生全屏。开启让位时，卡片在全屏期间隐藏，也不在屏幕窗口列表中，退出全屏后恢复。关闭让位时，卡片一直显示在全屏应用上。全屏窗口在另一块屏幕时不让位，与「仅限桌宠所在屏幕」的规则一致。
+  - 数据面板的日报、额度页，以及卡片的截图显示正常。额度窗口为 4320 分钟时，卡片标签显示成「4320...」。这是上游按分钟命名非 5 小时、一周窗口造成的，不是 Mac 专属问题。
+  - 隔离目录里没有人物动画，用户日常也隐藏人物，所以置顶时人物与卡片的前后顺序这次没有测到。
+- 用户实机点按（2026-12-16）：测试包右键胶囊正常；v1.11 新的状态提醒和界面动效看起来自然。
+- 菜单栏图标双击不能找回组件。设置了 `setContextMenu` 后，第一下单击就会弹出原生菜单并进入菜单跟踪，第二下只会关掉菜单，Qt 收不到 `DoubleClick`。`desktop.py` 里只认双击的 `reasons` 判断从最初的 Mac 移植（`cbe2f80`）起就没有生效过。经用户确认按 macOS 习惯处理：Mac 上不连接托盘的 `activated` 恢复，改用菜单里的「找回组件并关闭穿透」或再次打开 App 来找回，并修正了 `docs/MACOS.md` 的说明。回归测试为 `test_macos_upgrade.test_menu_bar_clicks_never_recover_and_menu_offers_recovery`，去掉修复后会失败。
+- 发布前还要做：人物显示时置顶的前后顺序（需先下载动画）。另外，`test_desktop` 在 Mac 上有 3 个失败、4 个错误，与本次改动无关，它也不在 `--macos` 列表和 CI 里。
+
 ## 1.10.0 同步（2026-12-03）
 
 - 分支 `codex/macos-1.10.0` 合并上游 main `96c3c02`（发布标签 v1.10.0 为 `9394b91`），Mac 版本由 `version.py` 推出 1.10.0-mac.1。2026-12-16 经用户确认，通过 fork PR #7 以合并提交方式并入 main，尚未发布。CI 上 Windows、Linux 偶有超时或进程意外退出，同一提交重跑可通过；macOS 任务多次因 GitHub 没有空闲的 arm64 运行机器未能开始，Mac 以本地 `check_source.py --macos` 和真机右键验收为准。
 - 上游已收下 PR #30、#31：`platform_paths.app_root()`（只有真实 `Name.app/Contents/MacOS` 才映射到 Resources）、`storage_locations.system_alias()`、`typography` 的 Mac 备用字体、FFmpeg 选择框和 afplay 点击音效，合并时这些地方都以上游实现为准。`platform_paths.py` 只在上游函数之外叠加 fork 的 `install_root`、LaunchAgent 系列和 `background_python`。
 - 上游 v1.10.0 在置顶时用 `WindowAPI.stack_topmost_below` 把人物和卡片保持在相邻层级，并在 `record_state` 里定时修正。Mac 由 AppKit 窗口层级和 `can_raise_bubble` 处理置顶，所以 `stack_roots` 先判断 `self.api is None`，再走 Mac 分支，置顶时直接返回；`sync_attached_panel_stack` 对没有 Windows API 的置顶同样直接返回。这个顺序还能让上游用假对象构造的 `test_surface_policy` 不用改。
-- 托盘菜单改用上游的 `popup_motion.ContextMenu`，同时保留 Mac 菜单栏只在双击时恢复的规则。菜单栏菜单走原生 NSMenu，还没在真机上点开核对。
+- 托盘菜单改用上游的 `popup_motion.ContextMenu`，同时保留 Mac 菜单栏点击不触发恢复的规则。菜单栏菜单走原生 NSMenu，还没在真机上点开核对。
 - 测试包右键胶囊会闪退（2026-12-15 用户实测）：上游 1.9.0 起右键菜单改用 `AnimatedContextMenu`（Python 继承的 QMenu）。在 PySide6 6.9.2 + Cocoa 下，调用它的 `exec` 时 `QMenu::exec` 拿到空对象，进程在菜单出现前就 SIGSEGV 退出。用最小脚本可以稳定复现，普通 `QMenu` 不会。修复：`ContextMenu` 在 `cocoa` 上与 Windows 一样返回普通 `QMenu`，Linux 仍用动画菜单。回归测试在 `test_mac_platform_services.MacContextMenuTests`，去掉修复后会失败。离屏测试测不到这类崩溃，以后上游新增菜单或弹窗类，需要在真实 Cocoa 下实际弹出一次。
 - 上游新增的 `native_coordinates` 只用 Win32 API，所有调用点都有 `sys.platform=='win32'` 判断。`requirements-enhanced.txt` 里 `comtypes` 已限定为 Windows 安装。
 - 合并后有 4 个共享文件被 `ignore-cr-at-eol` 合成了混合换行，按上游改回 LF。与 upstream 相比，`git diff --stat` 和加 `--ignore-cr-at-eol` 的结果一致。
@@ -25,7 +50,7 @@
 ## 1.7.0 同步（2026-11-14）
 
 - 维护基线为上游 v1.7.0（14fc85a4）加已合并的 macOS 路径 PR #28（817ee63），Mac 版本 1.7.0-mac.1（`MAC_VERSION` 由 `version.py` 的 1.7.0 推出）。分支 `codex/macos-1.7.0`，验证见 [1.7.0-mac.1 验证记录](releases/v1.7.0-mac.1.md)。
-- `platform_paths.py` 现为上游与 fork 共有文件：上游提供 `data_dir(fallback)` / `local_appdata(fallback)`（Windows/Linux 保持原 LOCALAPPDATA 表达式，`enhanced.py` 以 `data_dir(ROOT)` 调用），fork 在同一文件保留 `install_root`、LaunchAgent 系列、`background_python`、`app_root`、`NO_WINDOW`、`BUNDLE_ID`。下次合并以上游函数为准，只叠加 fork 辅助函数。
+- `platform_paths.py` 现为上游与 fork 共有文件：上游提供 `data_dir(fallback)` / `local_appdata(fallback)`（Windows/Linux 保持原 LOCALAPPDATA 表达式，`enhanced.py` 以 `data_dir(ROOT)` 调用），fork 在同一文件保留 LaunchAgent 系列（`install_root` 已在 1.11.0 同步时删除，改用上游 `storage_locations.install_root`）、`background_python`、`app_root`、`NO_WINDOW`、`BUNDLE_ID`。下次合并以上游函数为准，只叠加 fork 辅助函数。
 - `codex_connection.data_home` 的 WSL 守卫已由上游 #28 实现（清理引号、空白、变量展开后再判断 `\\wsl$` 路径），fork 不再有独立改动。
 - 应用内更新：上游 `app_updates.program_updates_supported()` 已在非 Windows 返回 False；设置页只用它判断，macOS 文案保留；`update_controller.UNSUPPORTED` 仍整体关闭 macOS 的检查与下载（含动画补丁），不要删。
 - 上游 1.7.0 新增 `cryptography`（ChatGPT 套餐的 ID Token 验签），本地 `.venv` 需按 requirements 补装，否则冻结包缺依赖。ChatGPT 套餐凭据在 Mac 上经 `desktop_services.SecretStore` 落到登录钥匙串，服务名与闲聊密钥相同（账户名 `active`），尚未在 Mac 实测。
@@ -90,7 +115,7 @@
 - `FullScreenGuard`：跳过 `AquaAppearanceHelper`，并跳过所有者位于 `/System/Library` 下的窗口（否则切换外观时的淡入淡出会误触发让位）。
 - `desktop_services.py` 的分支顺序：先 macOS，再 WSL，最后 Windows；`update_controller.py` 的 macOS UNSUPPORTED 守卫（应用内更新在 macOS 关闭）。
 - `surface_policy.stack_roots`：先判断 `self.api is None` 再走 Mac 分支，Mac 置顶时直接返回，其余层级调用 `mac_native.stack_card`；`desktop.sync_attached_panel_stack` 在没有 Windows API 且置顶时直接返回。上游的 `stack_topmost_below` 只给 Windows 用。
-- `desktop.py` 托盘：Mac 菜单栏图标只在双击时 `recover()`，单击用于打开菜单。上游改托盘菜单类型时保留这个 `reasons` 判断。
+- `desktop.py` 托盘：Mac 上不把托盘 `activated` 接到 `recover()`。菜单栏图标的每次点击都会打开原生菜单，收不到双击；找回组件靠菜单项或再次打开 App。上游改托盘激活逻辑时保留这个平台判断。
 - `popup_motion.ContextMenu`：`cocoa` 平台返回普通 `QMenu`，不要用 `AnimatedContextMenu`（会在 `QMenu::exec` 里闪退）。
 - 应用标识 `BUNDLE_ID = io.github.wunsch2048.bailong-enhanced`（在 `platform_paths.py`），不要改，否则登录项、钥匙串授权和数据目录都会受影响。
 
