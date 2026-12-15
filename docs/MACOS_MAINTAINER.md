@@ -2,6 +2,39 @@
 
 给接手维护 macOS 社区版的人（或 Claude）。用户手册见 [MACOS.md](MACOS.md)；上游遗留的 HANDOFF.md / AGENTS.md 针对 Windows 版，不适用于 macOS 发布。
 
+## 第二批上游 PR：窗口行为（2026-12-16）
+
+- [上游 #36](https://github.com/Wunsch2048/codex-bailong-desktop-pet/pull/36)：分支 `macos-pr4-window`，提交 `af65420`，基于上游 main `f8577f5`（v1.11.0），单个提交。2026-12-16 提交，等待上游审阅。fork 上同一提交的 Source checks（Windows、Linux）均通过。分支用临时 worktree 制作，只从 fork main 挑窗口相关的 hunk，没有合并 fork 历史。
+- 包含：
+  - `mac_native.py` 全文。
+  - `pet`、`daily_report`、`panel_transition`、`hover_hints`、`compact_bubble` 里的 overlay 和 refresh 调用。
+  - `surface_policy` 的 Mac 分支（不含 Codex 前台检测）。
+  - `desktop`：FullScreenGuard、`sync_full_screen`、面板激活、`hide_card_companions`，以及托盘不接 `recover`。
+  - `enhanced`：raise 环境变量、accessory app、浅色方案、`on_reopen`、tooltip、仅限 Windows 的参数提示。
+  - `desktop_core` 的让位模式归一。
+  - `desktop_settings` 里全屏那一组选项和说明。
+  - `roaming_window`、`settings_controls`（减少动态效果）、`popup_motion`（Cocoa 用普通 QMenu），以及 `present_barrier` 的 win32 判断。
+- 留在 fork、属于后续「系统服务」一批的内容：
+  - `surface_policy.poll_mac_focus`：「仅在 Codex 前台时显示」，依赖 `codex_mac.BUNDLE_ID`。
+  - `codex_mac`、`mac_keychain`、`secret_isolation`、`codex_startup` 的 LaunchAgent、`codex_live_status` 的 Unix socket、`codex_connection` 的 Mac CLI 查找、`desktop_services`、`autostart`、`chat_config`、`chat_window` 的 KEY_NOTE、`update_controller` 和 `update_widgets` 的 UNSUPPORTED 守卫。
+  - `desktop_settings` 里的非全屏部分：「登录 macOS 时启动」、隐藏 WSL 行、CLI 选择框、更新说明。
+  - 构建脚本和文档是第三批。
+- PR 与 fork 代码的差异（上游合入后，下次同步时按此处理）：
+  - `surface_policy.stack_roots` 改为在开头判断 `(self.api is None and self.mac is None)` 再返回。Mac 上的行为与 fork 相同，冲突时取上游写法。
+  - 测试重新分组：`test_macos_160` 的漫游几何 4 项和 `test_mac_platform_services.MacContextMenuTests` 移到新的 `test_mac_window`；`test_macos_upgrade` 去掉了 Codex 前台和素材路径两项。合入后，fork 里重复的用例可以删掉。
+  - 三个 Mac 模块已加入上游 `check_source.py` 的 `MODULES`，由 Windows CI 运行，其中仅限 macOS 的用例会跳过。fork 的 `--macos` 列表要去重。
+- 踩坑记录：
+  - 上游 `check_source.py` 会在每个模块进程里把 `settings_controls._system_motion_enabled` 全局替换成返回 True 的桩。fork 靠在运行器里豁免 `test_mac_full_screen` 绕开；PR 里的减少动态效果测试改为加载一份全新的 `settings_controls` 副本，不依赖运行器。
+  - `status_indicator.unread` 是 `(session, turn)` 元组列表，不是集合。实机探针如果写成集合，`conversation_roster.selection` 会因为 `reversed(set)` 抛错，而 offscreen 单测发现不了。
+  - 用合成的 `QContextMenuEvent` 探右键菜单，本分支和 fork 各 5 次里都有 1 次菜单刚弹出就关闭，属于事件时机问题，不是代码差异。上游 main（`f8577f5`）同一操作会在 `popup_motion.py:143` 段错误退出（exit 139）。
+  - 上游 main 在 Mac 上还有两处问题，要等系统服务一批修：没有 `APPDATA` 时 `autostart_enabled()` 抛 KeyError（不是 OSError）；`SecretStore` 调用 `ctypes.windll`，保存密钥时抛 AttributeError。
+- Mac 验收，用本分支源码、隔离数据目录、拦截音效：
+  - 与上游 main 对照：测试从 1260 项增加到 1281 项，9 个模块、18 项失败两边相同。`test_report_cold_surface` 由失败变为通过。
+  - 实机探针：右键菜单、三档层级、全屏让位开关、全屏期间的未读提醒、展开收回后的 alpha 和 ignoresMouseEvents、collectionBehavior。
+  - FullScreenGuard 扫描：中位数 0.32 ms，p95 0.46 ms，线程 CPU 0.14 ms（2 块屏、18 个窗口）。
+  - 实际切换桌面空间这次没有手动复测。
+- 探针脚本在 scratchpad 的 `repro/`（会话临时目录，可能被清理）：`rightclick_probe.py`、`rightclick_repeat.sh`、`layers_probe.py`、`fullscreen_probe.py`、`recheck_probe.py`、`unread_spaces_probe.py`、`degraded_probe.py`，以及按 hunk 切补丁的 `hunks.py`。
+
 ## 1.11.0 同步（2026-12-16）
 
 - 分支 `codex/macos-1.11.0` 在 fork main `bb16ec1`（含 PR #7 的 1.10.0 同步）上合并上游 main `f8577f5`（发布标签 v1.11.0 为 `bc3fc57`，期间还有 v1.10.1），Mac 版本由 `version.py` 推出 1.11.0-mac.1。1.10.0-mac.1 没有公开发布，下一个公开版直接用 1.11.0-mac.1。2026-12-16 经用户确认，通过 fork PR #8 以合并提交方式并入 main，同日经用户授权公开为预发布 1.11.0-mac.1（标签指向 `3245b1b`，从 `release/macos-1.11.0-20261216-011804` 上传，匿名下载逐字节一致）。合并时 Windows、Linux CI 通过，macOS 任务仍在排队等 GitHub 运行机器。
@@ -88,7 +121,7 @@
 - 本仓库是上游 Wunsch2048/codex-bailong-desktop-pet 的 fork。`main` = 上游代码 + macOS 移植 + macOS 版 README。
 - 保留 Windows 与上游的全部文件，便于干净同步；个人调整用配置隐藏，不删除代码。
 - `macos-1-platform`、`macos-2-window`、`macos-3-build` 三个分支对应上游 PR #7 至 #9，已于 2026-10-25 被上游关闭。`macos-3-build` 被上游 README 链接过：不要 force-push，不要删除这三个分支。
-- 上游作者在 issue #5 中邀请基于最新 main 分批合入 macOS 源码，约定顺序为路径、窗口行为、构建脚本与文档。路径一批已作为 #28、#30、#31 合入；DMG 继续在本 fork 发布。
+- 上游作者在 issue #5 中邀请基于最新 main 分批合入 macOS 源码，约定顺序为路径、窗口行为、构建脚本与文档。路径一批已作为 #28、#30、#31 合入；窗口行为一批为上游 #36（分支 `macos-pr4-window`）。Codex 联动与系统服务不属于这三批，需另提一批。DMG 继续在本 fork 发布。
 - 终端里的 `gh` 默认仓库可能指向上游，务必带 `-R Kki1ds/codex-bailong-desktop-pet`。
 
 ## 维护策略
