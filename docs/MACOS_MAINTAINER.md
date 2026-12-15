@@ -24,15 +24,15 @@
   - 数据面板的日报、额度页，以及卡片的截图显示正常。额度窗口为 4320 分钟时，卡片标签显示成「4320...」。这是上游按分钟命名非 5 小时、一周窗口造成的，不是 Mac 专属问题。
   - 隔离目录里没有人物动画，用户日常也隐藏人物，所以置顶时人物与卡片的前后顺序这次没有测到。
 - 用户实机点按（2026-12-16）：测试包右键胶囊正常；v1.11 新的状态提醒和界面动效看起来自然。
-- 菜单栏图标双击不能找回组件。设置了 `setContextMenu` 后，第一下单击就会弹出原生菜单并进入菜单跟踪，第二下只会关掉菜单，Qt 收不到 `DoubleClick`。`desktop.py` 里只认双击的 `reasons` 判断从最初的 Mac 移植（`cbe2f80`）起就没有生效过，`docs/MACOS.md` 中「双击找回」的说法也不成立。实际能用的找回方式有两种：菜单里的「找回组件并关闭穿透」，以及再次打开 App。待定处理方式。
-- 发布前还要做：人物显示时置顶的前后顺序（需先下载动画），以及菜单栏双击的处理。
+- 菜单栏图标双击不能找回组件。设置了 `setContextMenu` 后，第一下单击就会弹出原生菜单并进入菜单跟踪，第二下只会关掉菜单，Qt 收不到 `DoubleClick`。`desktop.py` 里只认双击的 `reasons` 判断从最初的 Mac 移植（`cbe2f80`）起就没有生效过。经用户确认按 macOS 习惯处理：Mac 上不连接托盘的 `activated` 恢复，改用菜单里的「找回组件并关闭穿透」或再次打开 App 来找回，并修正了 `docs/MACOS.md` 的说明。回归测试为 `test_macos_upgrade.test_menu_bar_clicks_never_recover_and_menu_offers_recovery`，去掉修复后会失败。
+- 发布前还要做：人物显示时置顶的前后顺序（需先下载动画）。另外，`test_desktop` 在 Mac 上有 3 个失败、4 个错误，与本次改动无关，它也不在 `--macos` 列表和 CI 里。
 
 ## 1.10.0 同步（2026-12-03）
 
 - 分支 `codex/macos-1.10.0` 合并上游 main `96c3c02`（发布标签 v1.10.0 为 `9394b91`），Mac 版本由 `version.py` 推出 1.10.0-mac.1。2026-12-16 经用户确认，通过 fork PR #7 以合并提交方式并入 main，尚未发布。CI 上 Windows、Linux 偶有超时或进程意外退出，同一提交重跑可通过；macOS 任务多次因 GitHub 没有空闲的 arm64 运行机器未能开始，Mac 以本地 `check_source.py --macos` 和真机右键验收为准。
 - 上游已收下 PR #30、#31：`platform_paths.app_root()`（只有真实 `Name.app/Contents/MacOS` 才映射到 Resources）、`storage_locations.system_alias()`、`typography` 的 Mac 备用字体、FFmpeg 选择框和 afplay 点击音效，合并时这些地方都以上游实现为准。`platform_paths.py` 只在上游函数之外叠加 fork 的 `install_root`、LaunchAgent 系列和 `background_python`。
 - 上游 v1.10.0 在置顶时用 `WindowAPI.stack_topmost_below` 把人物和卡片保持在相邻层级，并在 `record_state` 里定时修正。Mac 由 AppKit 窗口层级和 `can_raise_bubble` 处理置顶，所以 `stack_roots` 先判断 `self.api is None`，再走 Mac 分支，置顶时直接返回；`sync_attached_panel_stack` 对没有 Windows API 的置顶同样直接返回。这个顺序还能让上游用假对象构造的 `test_surface_policy` 不用改。
-- 托盘菜单改用上游的 `popup_motion.ContextMenu`，同时保留 Mac 菜单栏只在双击时恢复的规则。菜单栏菜单走原生 NSMenu，还没在真机上点开核对。
+- 托盘菜单改用上游的 `popup_motion.ContextMenu`，同时保留 Mac 菜单栏点击不触发恢复的规则。菜单栏菜单走原生 NSMenu，还没在真机上点开核对。
 - 测试包右键胶囊会闪退（2026-12-15 用户实测）：上游 1.9.0 起右键菜单改用 `AnimatedContextMenu`（Python 继承的 QMenu）。在 PySide6 6.9.2 + Cocoa 下，调用它的 `exec` 时 `QMenu::exec` 拿到空对象，进程在菜单出现前就 SIGSEGV 退出。用最小脚本可以稳定复现，普通 `QMenu` 不会。修复：`ContextMenu` 在 `cocoa` 上与 Windows 一样返回普通 `QMenu`，Linux 仍用动画菜单。回归测试在 `test_mac_platform_services.MacContextMenuTests`，去掉修复后会失败。离屏测试测不到这类崩溃，以后上游新增菜单或弹窗类，需要在真实 Cocoa 下实际弹出一次。
 - 上游新增的 `native_coordinates` 只用 Win32 API，所有调用点都有 `sys.platform=='win32'` 判断。`requirements-enhanced.txt` 里 `comtypes` 已限定为 Windows 安装。
 - 合并后有 4 个共享文件被 `ignore-cr-at-eol` 合成了混合换行，按上游改回 LF。与 upstream 相比，`git diff --stat` 和加 `--ignore-cr-at-eol` 的结果一致。
@@ -115,7 +115,7 @@
 - `FullScreenGuard`：跳过 `AquaAppearanceHelper`，并跳过所有者位于 `/System/Library` 下的窗口（否则切换外观时的淡入淡出会误触发让位）。
 - `desktop_services.py` 的分支顺序：先 macOS，再 WSL，最后 Windows；`update_controller.py` 的 macOS UNSUPPORTED 守卫（应用内更新在 macOS 关闭）。
 - `surface_policy.stack_roots`：先判断 `self.api is None` 再走 Mac 分支，Mac 置顶时直接返回，其余层级调用 `mac_native.stack_card`；`desktop.sync_attached_panel_stack` 在没有 Windows API 且置顶时直接返回。上游的 `stack_topmost_below` 只给 Windows 用。
-- `desktop.py` 托盘：Mac 菜单栏图标只在双击时 `recover()`，单击用于打开菜单。上游改托盘菜单类型时保留这个 `reasons` 判断。
+- `desktop.py` 托盘：Mac 上不把托盘 `activated` 接到 `recover()`。菜单栏图标的每次点击都会打开原生菜单，收不到双击；找回组件靠菜单项或再次打开 App。上游改托盘激活逻辑时保留这个平台判断。
 - `popup_motion.ContextMenu`：`cocoa` 平台返回普通 `QMenu`，不要用 `AnimatedContextMenu`（会在 `QMenu::exec` 里闪退）。
 - 应用标识 `BUNDLE_ID = io.github.wunsch2048.bailong-enhanced`（在 `platform_paths.py`），不要改，否则登录项、钥匙串授权和数据目录都会受影响。
 

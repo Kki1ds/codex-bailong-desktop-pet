@@ -142,9 +142,10 @@ class DesktopPet(EnhancedPet):
         self._tray_update_hint=''
         self._refresh_tray_icon()
         self.tray.activated.disconnect()
-        # The macOS menu-bar item opens its menu on a left click; recovering then would undo settings the user only meant to view.
-        reasons=(QSystemTrayIcon.ActivationReason.DoubleClick,) if sys.platform=='darwin' else (QSystemTrayIcon.ActivationReason.Trigger,QSystemTrayIcon.ActivationReason.DoubleClick)
-        self.tray.activated.connect(lambda reason:self.recover() if reason in reasons else None)
+        # On macOS every click on the menu-bar item opens the native menu, which consumes a second click, so no
+        # double-click is ever reported; recovering on the click would undo settings the user only meant to view.
+        # Recovery there is the menu's own item, or reopening the app.
+        if sys.platform!='darwin':self.tray.activated.connect(lambda reason:self.recover() if reason in (QSystemTrayIcon.ActivationReason.Trigger,QSystemTrayIcon.ActivationReason.DoubleClick) else None)
         from popup_motion import ContextMenu
         self.tray_menu=ContextMenu();self.tray_menu.aboutToShow.connect(self.populate_tray)
         self.tray.setContextMenu(self.tray_menu);self.tray_hover.set_context_menu(self.tray_menu)
