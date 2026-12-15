@@ -4,7 +4,7 @@
 
 ## 1.11.0 同步（2026-12-16）
 
-- 分支 `codex/macos-1.11.0` 在 fork main `bb16ec1`（含 PR #7 的 1.10.0 同步）上合并上游 main `f8577f5`（发布标签 v1.11.0 为 `bc3fc57`，期间还有 v1.10.1），Mac 版本由 `version.py` 推出 1.11.0-mac.1。1.10.0-mac.1 没有公开发布，下一个公开版直接用 1.11.0-mac.1。2026-12-16 经用户确认，通过 fork PR #8 以合并提交方式并入 main，尚未发布。合并时 Windows、Linux CI 通过，macOS 任务仍在排队等 GitHub 运行机器。
+- 分支 `codex/macos-1.11.0` 在 fork main `bb16ec1`（含 PR #7 的 1.10.0 同步）上合并上游 main `f8577f5`（发布标签 v1.11.0 为 `bc3fc57`，期间还有 v1.10.1），Mac 版本由 `version.py` 推出 1.11.0-mac.1。1.10.0-mac.1 没有公开发布，下一个公开版直接用 1.11.0-mac.1。2026-12-16 经用户确认，通过 fork PR #8 以合并提交方式并入 main，同日经用户授权公开为预发布 1.11.0-mac.1（标签指向 `3245b1b`，从 `release/macos-1.11.0-20261216-011804` 上传，匿名下载逐字节一致）。合并时 Windows、Linux CI 通过，macOS 任务仍在排队等 GitHub 运行机器。
 - 6 处冲突的处理：
   - `storage_locations.install_root`、`index_maintenance.plain`、`codex_startup` 的 `data_dir` 和 `install_root`：上游已改成跨平台写法（`default_data_dir()`、`system_alias` 加 `reparse`），以上游为准。fork 的 `platform_paths.install_root` 因此没有调用者，已删除。
   - `desktop_settings`：沿用上游 `program_updates_supported` 的写法，保留 Mac 的「到本仓库 Releases 下载新版」提示。
