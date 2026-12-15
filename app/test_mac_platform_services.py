@@ -77,4 +77,18 @@ class MacUpdateTests(unittest.TestCase):
             self.assertFalse(c.enabled);self.assertFalse(c.check());self.assertFalse(c.download_install())
             job.assert_not_called();self.assertEqual(c.state['message'],MAC_MESSAGE);c.shutdown()
 
+class MacContextMenuTests(unittest.TestCase):
+    def test_cocoa_context_menus_use_plain_qmenu(self):
+        # PySide6 6.9 crashes in QMenu.exec on Cocoa for the animated Python subclass.
+        from PySide6.QtWidgets import QApplication,QMenu
+        import popup_motion
+        app=QApplication.instance() or QApplication([])
+        with patch.object(popup_motion.QApplication,'platformName',return_value='cocoa'):
+            menu=popup_motion.ContextMenu()
+        self.assertIs(type(menu),QMenu);menu.deleteLater()
+        with patch.object(popup_motion.QApplication,'platformName',return_value='xcb'):
+            menu=popup_motion.ContextMenu()
+        self.assertIsInstance(menu,popup_motion.AnimatedContextMenu);menu.deleteLater()
+        app.processEvents()
+
 if __name__=='__main__':unittest.main()

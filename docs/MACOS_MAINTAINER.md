@@ -8,6 +8,7 @@
 - 上游已收下 PR #30、#31：`platform_paths.app_root()`（只有真实 `Name.app/Contents/MacOS` 才映射到 Resources）、`storage_locations.system_alias()`、`typography` 的 Mac 备用字体、FFmpeg 选择框和 afplay 点击音效，合并时这些地方都以上游实现为准。`platform_paths.py` 只在上游函数之外叠加 fork 的 `install_root`、LaunchAgent 系列和 `background_python`。
 - 上游 v1.10.0 在置顶时用 `WindowAPI.stack_topmost_below` 把人物和卡片保持在相邻层级，并在 `record_state` 里定时修正。Mac 由 AppKit 窗口层级和 `can_raise_bubble` 处理置顶，所以 `stack_roots` 先判断 `self.api is None`，再走 Mac 分支，置顶时直接返回；`sync_attached_panel_stack` 对没有 Windows API 的置顶同样直接返回。这个顺序还能让上游用假对象构造的 `test_surface_policy` 不用改。
 - 托盘菜单改用上游的 `popup_motion.ContextMenu`，同时保留 Mac 菜单栏只在双击时恢复的规则。菜单栏菜单走原生 NSMenu，还没在真机上点开核对。
+- 测试包右键胶囊会闪退（2026-12-15 用户实测）：上游 1.9.0 起右键菜单改用 `AnimatedContextMenu`（Python 继承的 QMenu）。在 PySide6 6.9.2 + Cocoa 下，调用它的 `exec` 时 `QMenu::exec` 拿到空对象，进程在菜单出现前就 SIGSEGV 退出。用最小脚本可以稳定复现，普通 `QMenu` 不会。修复：`ContextMenu` 在 `cocoa` 上与 Windows 一样返回普通 `QMenu`，Linux 仍用动画菜单。回归测试在 `test_mac_platform_services.MacContextMenuTests`，去掉修复后会失败。离屏测试测不到这类崩溃，以后上游新增菜单或弹窗类，需要在真实 Cocoa 下实际弹出一次。
 - 上游新增的 `native_coordinates` 只用 Win32 API，所有调用点都有 `sys.platform=='win32'` 判断。`requirements-enhanced.txt` 里 `comtypes` 已限定为 Windows 安装。
 - 合并后有 4 个共享文件被 `ignore-cr-at-eol` 合成了混合换行，按上游改回 LF。与 upstream 相比，`git diff --stat` 和加 `--ignore-cr-at-eol` 的结果一致。
 - 验证：`check_source.py --macos` 99 组、1156 项通过；`compileall` 通过；隔离 LOCALAPPDATA 的源码启动 12 秒后仍在运行，错误日志为空，主目录没有生成 BailongEnhanced。`test_surface_policy` 测试收尾时会打印 `DesktopPet already deleted`，纯上游代码在 Mac 上同样会出现，不影响结果。
@@ -90,6 +91,7 @@
 - `desktop_services.py` 的分支顺序：先 macOS，再 WSL，最后 Windows；`update_controller.py` 的 macOS UNSUPPORTED 守卫（应用内更新在 macOS 关闭）。
 - `surface_policy.stack_roots`：先判断 `self.api is None` 再走 Mac 分支，Mac 置顶时直接返回，其余层级调用 `mac_native.stack_card`；`desktop.sync_attached_panel_stack` 在没有 Windows API 且置顶时直接返回。上游的 `stack_topmost_below` 只给 Windows 用。
 - `desktop.py` 托盘：Mac 菜单栏图标只在双击时 `recover()`，单击用于打开菜单。上游改托盘菜单类型时保留这个 `reasons` 判断。
+- `popup_motion.ContextMenu`：`cocoa` 平台返回普通 `QMenu`，不要用 `AnimatedContextMenu`（会在 `QMenu::exec` 里闪退）。
 - 应用标识 `BUNDLE_ID = io.github.wunsch2048.bailong-enhanced`（在 `platform_paths.py`），不要改，否则登录项、钥匙串授权和数据目录都会受影响。
 
 ## 已报给上游、fork 暂自行修复的共用代码
