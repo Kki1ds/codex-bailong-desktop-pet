@@ -8,7 +8,7 @@ Windows 当前公开版 **v1.11.0**。在线安装器直接获取最新累计程
 
 ![白龙桌宠封面](docs/media/cover.png)
 
-**[下载 macOS 社区版 1.8.0-mac.1](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/tag/v1.8.0-mac.1)**
+**[下载 macOS 社区版 1.11.0-mac.1](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/tag/v1.11.0-mac.1)**
 
 <a name="macos"></a>
 
@@ -18,7 +18,7 @@ macOS 社区版由 [Kki1ds](https://github.com/Kki1ds) 在本 fork 维护，不�
 
 | 项目 | macOS 社区版 |
 | --- | --- |
-| 当前版本 | [1.8.0-mac.1（预发布）](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/tag/v1.8.0-mac.1)，基于上游 v1.8.0（`cb130091`） |
+| 当前版本 | [1.11.0-mac.1（预发布）](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/tag/v1.11.0-mac.1)，基于上游 v1.11.0（`bc3fc577`） |
 | 测试环境 | M1 Pro，macOS 27.2.1，双屏，ChatGPT.app 内置 Codex CLI |
 | 不在范围内 | Intel Mac 未测试；不声明兼容所有 macOS 版本（最低设为 macOS 12） |
 
@@ -26,10 +26,10 @@ macOS 社区版由 [Kki1ds](https://github.com/Kki1ds) 在本 fork 维护，不�
 
 | 文件 | 用法 |
 | --- | --- |
-| [Apple Silicon DMG](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/download/v1.8.0-mac.1/BailongEnhanced-1.8.0-mac.1-macos-arm64.dmg) | 双击打开，把 `BailongEnhanced.app` 拖到旁边的“Applications”文件夹 |
-| [SHA-256 校验文件](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/download/v1.8.0-mac.1/BailongEnhanced-1.8.0-mac.1-macos-arm64.dmg.sha256) | 在下载目录运行 `shasum -a 256 -c BailongEnhanced-1.8.0-mac.1-macos-arm64.dmg.sha256` |
+| [Apple Silicon DMG](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/download/v1.11.0-mac.1/BailongEnhanced-1.11.0-mac.1-macos-arm64.dmg) | 双击打开，把 `BailongEnhanced.app` 拖到旁边的“Applications”文件夹 |
+| [SHA-256 校验文件](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/download/v1.11.0-mac.1/BailongEnhanced-1.11.0-mac.1-macos-arm64.dmg.sha256) | 在下载目录运行 `shasum -a 256 -c BailongEnhanced-1.11.0-mac.1-macos-arm64.dmg.sha256` |
 
-DMG 约 78.6 MB，自带 Python 与 Qt。本机需有 Codex 桌面端（ChatGPT.app）或 Codex CLI。安装包只含卡片，人物动画可在「设置 → 角色与素材」下载，校验后使用。
+DMG 约 78.7 MB，自带 Python 与 Qt。本机需有 Codex 桌面端（ChatGPT.app）或 Codex CLI。安装包只含卡片，人物动画可在「设置 → 角色与素材」下载，校验后使用。
 
 应用使用 ad-hoc 签名，未公证。首次打开时会提示无法验证开发者：在 Finder 中右键 .app 选择“打开”，或在 系统设置 → 隐私与安全性 中点“仍要打开”。
 
@@ -39,13 +39,13 @@ DMG 约 78.6 MB，自带 Python 与 Qt。本机需有 Codex 桌面端（ChatGPT.
 
 ### 本版更新
 
-新增双栏卡片、独立及联动缩放、三档窗口层级和仅在 Codex 前台显示。日报和 24 小时图按小时显示输出速率，历史可按日历查看。聊天设置统一入口，素材下载支持续传。97 组自动回归及 Mac 原生窗口验收通过，详见 [1.8.0-mac.1 验收记录](docs/releases/v1.8.0-mac.1.md)。
+同步上游 v1.9.0 至 v1.11.0：任务状态换用新图标，完成提醒单独计数；周额度分段估算，历史额度图标出容量估算；柱状图悬停显示成本；数据面板重新排版，切换页面和会话的过渡更连贯。菜单栏图标单击打开菜单，找回组件请在菜单中选择或再次打开应用。110 组自动回归及 Mac 原生窗口、全屏让位验收通过，详见 [1.11.0-mac.1 验收记录](docs/releases/v1.11.0-mac.1.md)。
 
 ### 已知限制
 
 - 没有应用内更新，不要在 macOS 上使用上游的 Windows 安装器或补丁包；新版请到本仓库 Releases 下载。
 - 不支持 WSL 连接来源（Windows 专属），设置中不显示该选项。
-- 混合缩放、普通桌面空间切换、注销再登录自动启动及公开轻量和高清素材包完整下载仍待人工验收。
+- 人物显示时与卡片的前后顺序、混合缩放、普通桌面空间切换、注销再登录自动启动及公开轻量和高清素材包完整下载仍待人工验收。
 - 其余限制见 [docs/MACOS.md](docs/MACOS.md#已知限制)。
 
 ### 维护范围

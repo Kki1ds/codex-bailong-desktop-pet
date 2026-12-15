@@ -4,7 +4,7 @@
 
 ## 当前版本
 
-[1.8.0-mac.1](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/tag/v1.8.0-mac.1) 于 2026-11-18 预发布，基于上游 v1.8.0。支持三档窗口层级、仅在 Codex 前台时显示，以及新版卡片、历史统计和素材续传。 [验证与验收记录](releases/v1.8.0-mac.1.md)
+[1.11.0-mac.1](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/tag/v1.11.0-mac.1) 于 2026-12-16 预发布，基于上游 v1.11.0。包含新的任务状态图标、周额度分段估算、成本悬停和重新排版的数据面板。 [验证与验收记录](releases/v1.11.0-mac.1.md)
 
 ## 下载与安装
 
@@ -98,7 +98,7 @@ pip 若配置了不含这些版本的镜像，可加 `-i https://pypi.org/simple
 
 ## 本次验收
 
-自动回归、真机窗口检查、包体与短场景性能见 [1.8.0-mac.1 验收记录](releases/v1.8.0-mac.1.md)。历史结果见 [1.7.0-mac.1](releases/v1.7.0-mac.1.md) 和 [1.6.0-mac.1](releases/v1.6.0-mac.1.md)。
+自动回归、真机窗口检查、包体与短场景性能见 [1.11.0-mac.1 验收记录](releases/v1.11.0-mac.1.md)。历史结果见 [1.8.0-mac.1](releases/v1.8.0-mac.1.md)、[1.7.0-mac.1](releases/v1.7.0-mac.1.md) 和 [1.6.0-mac.1](releases/v1.6.0-mac.1.md)。
 
 ## 历史验收记录（1.0.1-mac.1）
 
