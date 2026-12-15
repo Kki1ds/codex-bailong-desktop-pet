@@ -2,6 +2,23 @@
 
 给接手维护 macOS 社区版的人（或 Claude）。用户手册见 [MACOS.md](MACOS.md)；上游遗留的 HANDOFF.md / AGENTS.md 针对 Windows 版，不适用于 macOS 发布。
 
+## 1.11.0 同步（2026-12-16）
+
+- 分支 `codex/macos-1.11.0` 在 fork main `bb16ec1`（含 PR #7 的 1.10.0 同步）上合并上游 main `f8577f5`（发布标签 v1.11.0 为 `bc3fc57`，期间还有 v1.10.1），Mac 版本由 `version.py` 推出 1.11.0-mac.1。1.10.0-mac.1 没有公开发布，下一个公开版直接用 1.11.0-mac.1。
+- 6 处冲突的处理：
+  - `storage_locations.install_root`、`index_maintenance.plain`、`codex_startup` 的 `data_dir` 和 `install_root`：上游已改成跨平台写法（`default_data_dir()`、`system_alias` 加 `reparse`），以上游为准。fork 的 `platform_paths.install_root` 因此没有调用者，已删除。
+  - `desktop_settings`：沿用上游 `program_updates_supported` 的写法，保留 Mac 的「到本仓库 Releases 下载新版」提示。
+  - `tools/check_source.py`：上游在默认列表里加了 4 个模块，`--macos` 列表也一并加入，在 Mac 上都能通过。
+  - `test_conversation_navigation`：上游新增的两个 Windows 应用商店启动测试在 Mac 上跳过。
+- 自动合并后另需处理：
+  - `test_storage_locations` 的 `import sys` 被合并去掉了，已补回。
+  - `test_session_lifecycle_review` 新增的两个 Windows 启动测试在 macOS 上跳过，因为 Mac 通过 `codex_mac` 打开 Codex。Linux 仍照常运行。
+  - 上游把 `codex_connection.py`、`codex_live_status.py` 改成了 LF，fork 一侧也改回 LF。与 upstream 相比，`git diff --stat` 和加 `--ignore-cr-at-eol` 的结果一致。
+- 审计：fork 删掉的上游代码行与 1.10.0 相比没有增加，只有检查列表那一行换成了新写法。上游新增的 Win32 调用（`PeekNamedPipe`、`winreg`、PowerShell、应用商店启动）都在平台判断之后。Mac 的实时状态仍走 `_run_unix`，打开 Codex 和识别桌面进程走 `codex_mac`。这次没有新增菜单或弹窗类。
+- 验证：`check_source.py --macos` 110 组、1307 项通过，`compileall` 通过。真实 Cocoa 下的右键胶囊探针结果：菜单 7 项正常弹出；点「退出桌宠」后退出码为 0，错误日志为空；主目录没有生成 BailongEnhanced。探针拦截了 afplay，过程静音。
+- 测试包 `release/macos-1.11.0-20261216-004720`：`codesign --verify --deep --strict` 通过，sha256 校验通过，版本 1.11.0-mac.1，arm64，DMG 78,722,388 字节。包内的 `popup_motion` 带有 cocoa 判断，`platform_paths` 不再定义 `install_root`。用隔离数据目录冷启动冻结包，12 秒后仍在运行，错误日志为空。
+- 发布前还要做：原生窗口三档层级和置顶下人物、卡片的前后顺序，菜单栏菜单，全屏让位，冻结包右键，以及 v1.10 的额度估算界面和 v1.11 新的状态提醒、界面动效在 Mac 上的显示。
+
 ## 1.10.0 同步（2026-12-03）
 
 - 分支 `codex/macos-1.10.0` 合并上游 main `96c3c02`（发布标签 v1.10.0 为 `9394b91`），Mac 版本由 `version.py` 推出 1.10.0-mac.1。2026-12-16 经用户确认，通过 fork PR #7 以合并提交方式并入 main，尚未发布。CI 上 Windows、Linux 偶有超时或进程意外退出，同一提交重跑可通过；macOS 任务多次因 GitHub 没有空闲的 arm64 运行机器未能开始，Mac 以本地 `check_source.py --macos` 和真机右键验收为准。
@@ -25,7 +42,7 @@
 ## 1.7.0 同步（2026-11-14）
 
 - 维护基线为上游 v1.7.0（14fc85a4）加已合并的 macOS 路径 PR #28（817ee63），Mac 版本 1.7.0-mac.1（`MAC_VERSION` 由 `version.py` 的 1.7.0 推出）。分支 `codex/macos-1.7.0`，验证见 [1.7.0-mac.1 验证记录](releases/v1.7.0-mac.1.md)。
-- `platform_paths.py` 现为上游与 fork 共有文件：上游提供 `data_dir(fallback)` / `local_appdata(fallback)`（Windows/Linux 保持原 LOCALAPPDATA 表达式，`enhanced.py` 以 `data_dir(ROOT)` 调用），fork 在同一文件保留 `install_root`、LaunchAgent 系列、`background_python`、`app_root`、`NO_WINDOW`、`BUNDLE_ID`。下次合并以上游函数为准，只叠加 fork 辅助函数。
+- `platform_paths.py` 现为上游与 fork 共有文件：上游提供 `data_dir(fallback)` / `local_appdata(fallback)`（Windows/Linux 保持原 LOCALAPPDATA 表达式，`enhanced.py` 以 `data_dir(ROOT)` 调用），fork 在同一文件保留 LaunchAgent 系列（`install_root` 已在 1.11.0 同步时删除，改用上游 `storage_locations.install_root`）、`background_python`、`app_root`、`NO_WINDOW`、`BUNDLE_ID`。下次合并以上游函数为准，只叠加 fork 辅助函数。
 - `codex_connection.data_home` 的 WSL 守卫已由上游 #28 实现（清理引号、空白、变量展开后再判断 `\\wsl$` 路径），fork 不再有独立改动。
 - 应用内更新：上游 `app_updates.program_updates_supported()` 已在非 Windows 返回 False；设置页只用它判断，macOS 文案保留；`update_controller.UNSUPPORTED` 仍整体关闭 macOS 的检查与下载（含动画补丁），不要删。
 - 上游 1.7.0 新增 `cryptography`（ChatGPT 套餐的 ID Token 验签），本地 `.venv` 需按 requirements 补装，否则冻结包缺依赖。ChatGPT 套餐凭据在 Mac 上经 `desktop_services.SecretStore` 落到登录钥匙串，服务名与闲聊密钥相同（账户名 `active`），尚未在 Mac 实测。
