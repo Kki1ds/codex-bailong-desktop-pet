@@ -2,9 +2,9 @@
 
 在桌面查看 Codex 任务状态、完成提醒、账户额度和 Token 用量，也可以让白龙陪你一起工作。支持仅卡片使用，人物动画按需下载。
 
-**[Windows 首次安装](https://github.com/Wunsch2048/codex-bailong-desktop-pet/releases/download/v1.8.0/bailong-desktop-pet-1.8.0-setup.exe)** | **[程序更新](https://github.com/Wunsch2048/codex-bailong-desktop-pet/releases/latest)** | [Linux 预览版](#linux--niri--kde) | [macOS 社区版](#macos)
+**[Windows 首次安装](https://github.com/Wunsch2048/codex-bailong-desktop-pet/releases/download/v1.10.0/bailong-desktop-pet-1.10.0-setup.exe)** | **[程序更新](https://github.com/Wunsch2048/codex-bailong-desktop-pet/releases/latest)** | [Linux 预览版](#linux--niri--kde) | [macOS 社区版](#macos)
 
-Windows 当前公开版 **v1.8.0**。在线安装器直接获取最新累计程序；已有用户可在“设置 → 维护 → 软件更新”升级，无需逐个安装旧补丁。升级保留设置、统计和已下载素材。
+Windows 当前公开版 **v1.10.0**。在线安装器直接获取最新累计程序；已有用户可在“设置 → 维护 → 软件更新”升级，无需逐个安装旧补丁。升级保留设置、统计和已下载素材。
 
 ![白龙桌宠封面](docs/media/cover.png)
 
@@ -65,17 +65,15 @@ brew install python@3.12
 
 ## 最近更新
 
-- **卡片**　正常卡片和大卡片采用右侧略宽的双栏排版，统一间距、对齐与圆角。Codex 字标换成清晰的矢量字形，会话切换仍在任务区。数据面板各页随主卡片展开、收起，文字和图表一起移动。时间筛选加入切换动画，修复靠近屏幕顶部时展开大卡片导致整组下移的问题。
-- **个性化**　桌宠、卡片和数据面板可一起置顶、正常显示或置底。新增仅在 Codex 位于前台时显示的开关。人物和卡片可分别调整大小，也可按原有比例联动；拖动滑块即时预览，也可输入精确数值。整理设置分区与右键、托盘菜单，主题预览更快。
-- **图表**　24 小时图和日报按小时显示实际输出速率，长回合无需等结束就能看到已有采样。采样不足的时段留空，悬停仍可看完成回合的均速和中位数。正常卡片的 7 天图按模型分色，全部范围与数据面板统一柱数和合并规则。模型页新增速率曲线、单日峰值和日均用量，点选模型时图表不会突然收缩。
-- **历史与成本**　模型、额度和成本可用日历查看历史。模型日历会标出所选模型有用量的日期，额度日历按实际重置周期选取。成本新增「日」，日报点成本会直接打开对应日期。常用时间范围切换更快，第一次整理历史时显示进度。修复日历灰底和图例异常。
-- **额度与浮窗**　周额度早期显示黄色「观察中」，累计观察至少 15 个百分点且估算稳定后才显示参考百分比。额度对比与实时的浮窗宽度跟随正常卡片，内容按重点分层。修复托盘浮窗灰块和图表悬停文字重叠。估算说明与官方 Credits 价表移到额度页三点菜单，支持整页滚动和查看历史价表。
-- **聊天与状态**　聊天页统一进入「聊天设置」，服务连接、回复风格和历史选项分开，修复展开选项时的闪烁。补齐发消息给其他聊天、等待协作、查看图片及其数量等短状态。短状态会停留片刻，等待其他聊天不会误计为「待操作」。
-- **动画下载**　网络中断后再次下载可从已保留进度继续，完成后校验再启用。临时文件被占用时会有限重试，失败会标明阶段并保留原始原因。也修复了 Windows 长路径关闭时可能出现的暂存文件写入问题。
-- **Windows 兼容**　修复自动收起和状态刷新可能抢走前台焦点的问题。主动打开聊天和设置仍可输入。远程控制或显示比例变化后，临时贴边的人物可恢复完整显示。安装包移除了用不到的图片解码组件，体积更小。
-- **平台路径**　合入 [#28](https://github.com/Wunsch2048/codex-bailong-desktop-pet/pull/28) 的源码改进，明确区分各平台的数据目录，避免在 macOS 上把残留的 WSL 路径当成 Codex 数据目录。感谢 @Kki1ds 的贡献。
+### v1.10.0
 
-[查看 v1.8.0 完整更新与下载](https://github.com/Wunsch2048/codex-bailong-desktop-pet/releases/tag/v1.8.0)
+- **额度估算**　分段估算周额度，优先比较用法相近的片段。后台记录有明确依据的速度档位。黄色提示可查看观察进度、估算范围和暂时无法判断涨跌的原因，红绿提示标准保持原样。
+- **历史额度图**　浅色柱标为「容量估算」，悬停可查看估算范围。
+- **本地时区**　额度详情和日历按系统时区显示重置时间，跨夏令时的周期会显示起止两端的时区。感谢 #33 提出的改进。
+- **人物显示**　修复远控或切换显示缩放后人物跑出屏幕、尺寸异常的问题。置顶时让人物和卡片保持在同一层级，修正层级时不抢输入焦点。
+- **macOS 源码**　纳入资源路径、系统路径别名、FFmpeg 选择和点击音效改进。
+
+[查看 v1.10.0 完整更新与下载](https://github.com/Wunsch2048/codex-bailong-desktop-pet/releases/tag/v1.10.0)
 
 ## 主要功能
 
@@ -119,6 +117,8 @@ Linux 适配源码已合入主分支，预览包由 [helantianshen](https://gith
 [下载预览包](https://github.com/helantianshen/codex-bailong-desktop-pet/releases/tag/v1.4.2-linux-preview.5) | [Linux 运行说明](docs/LINUX.md) | [KDE 说明](docs/KDE.md) | [包体与限制](docs/LINUX_PACKAGE.md)
 
 ### macOS
+
+部分 macOS 适配源码已合入主分支，安装包仍由社区维护。
 
 [Kki1ds 社区版](https://github.com/Kki1ds/codex-bailong-desktop-pet)提供 Apple Silicon DMG，未公证、无应用内更新。[下载与安装说明](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases)以维护者仓库为准。
 

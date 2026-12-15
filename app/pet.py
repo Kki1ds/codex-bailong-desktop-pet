@@ -233,7 +233,7 @@ class Pet(QWidget):
                 try:winsound.PlaySound(str(sound),winsound.SND_FILENAME|winsound.SND_ASYNC|winsound.SND_NODEFAULT)
                 except RuntimeError:pass
         elif sys.platform=='darwin' and QApplication.platformName()=='cocoa':
-            # afplay starts in ~5 ms without blocking; NSSound and QSoundEffect stall the UI on first use.
+            # afplay starts in a few ms without blocking the UI thread.
             sound=ROOT/'app/sounds/click.wav'
             if sound.is_file():
                 import subprocess

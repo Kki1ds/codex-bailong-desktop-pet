@@ -13,7 +13,7 @@ from rate_chart import ComboChart
 from choice_controls import ChoiceCombo
 from settings_controls import motion_enabled
 from project_cost_ui import ExplanationOverlay
-from quota_history import capacity_reference,current_reference,cycle_label,REFERENCE_BADGE_MIN,REFERENCE_BADGE_DROP,STRICT_BADGE_REMAINING
+from quota_history import capacity_reference,current_reference,cycle_label,segment_hover,REFERENCE_BADGE_MIN,REFERENCE_BADGE_DROP,STRICT_BADGE_REMAINING
 from report_metrics import ReportMetricPair
 from report_dates import quota_text
 
@@ -81,8 +81,12 @@ class CyclePlot(QWidget,RasterChart,ComboChart):
             if c.get('end'):label+=' 至 '+date_text(c['end'])
             rows=[('已用 Token',compact_tokens(c['used']),theme_color(ACCENT)),
                   ('估算容量',compact_tokens(estimate) if estimate else '暂无估算',theme_color(SELECTED))]
+            low,high=c.get('estimate_low'),c.get('estimate_high')
+            has_range=bool(estimate and low and high and low<high)
+            if has_range:rows.append(('估算范围',f'{compact_tokens(low)} 至 {compact_tokens(high)}',None))
             if c.get('remaining') is not None:rows.append(('剩余额度',f"{c['remaining']:g}%",None))
-            self._combo_records.append(dict(rect=rect,label=label,subtitle='历史额度周期',rows=rows))
+            subtitle='按片段推算，随用法变化' if has_range and 'segments' in c else '历史额度周期'
+            self._combo_records.append(dict(rect=rect,label=label,subtitle=subtitle,rows=rows))
         p.setPen(QColor(theme_color(MUTED)))
         if self.cycles:
             p.drawText(QRectF(chart.left(),77,48,16),Qt.AlignmentFlag.AlignLeft,date_text(self.cycles[0]['start']))
@@ -92,14 +96,14 @@ class CyclePlot(QWidget,RasterChart,ComboChart):
         self.inspect_at(event.position())
         for rect,c in self.hits:
             if rect.contains(event.position()):
-                self.hoverText.emit(date_text(c['start'])+' 已用 '+compact_tokens(c['used'])+' / 推测 '+(compact_tokens(c['estimated_total']) if c.get('estimated_total') else '—'));return
+                self.hoverText.emit(date_text(c['start'])+' 已用 '+compact_tokens(c['used'])+' / 容量估算 '+(compact_tokens(c['estimated_total']) if c.get('estimated_total') else '—'));return
         self.hoverText.emit('')
     def keyPressEvent(self,event):
         if not self.combo_key(event):super().keyPressEvent(event)
     def focusOutEvent(self,event):
-        if event.reason()!=Qt.FocusReason.ActiveWindowFocusReason:self.dismiss_inspection()
+        if event.reason()!=Qt.FocusReason.ActiveWindowFocusReason:self.leave_inspection()
         super().focusOutEvent(event)
-    def leaveEvent(self,event):self.dismiss_inspection();self.hoverText.emit('');super().leaveEvent(event)
+    def leaveEvent(self,event):self.leave_inspection();self.hoverText.emit('');super().leaveEvent(event)
     def mouseReleaseEvent(self,event):
         if event.button()==Qt.MouseButton.LeftButton:
             for rect,c in self.hits:
@@ -157,6 +161,12 @@ def cycle_messages(c,history,previous=None):
     elif drop<5:
         estimate_note=(f'再观察 {5-drop:g} 个百分点可估算总量' if not c['closed'] else f'仅观察 {drop:g} 个百分点，未达估算门槛')
     else:estimate_note='缺少有效 Token 记录，暂不估算'
+    if 'segments' in c and c.get('complete') and c.get('fresh') and not history.get('pending'):
+        match=c.get('segment_comparison',{})
+        change=c.get('change')
+        title=(f'相近用法容量 {change:+.1f}%' if change is not None else '同条件涨跌暂不能判断')
+        return dict(estimate=estimate_note,title=title,reason=segment_hover(c,match,match.get('reason','')),
+                    coverage=c.get('segment_drop',0),show_coverage=False)
     # This is a second, stricter gate. Passing it alone does not prove a match.
     show_coverage=False
     if history.get('pending'):title='历史记录整理中';reason='整理完成后再比较总量。'
@@ -231,7 +241,7 @@ class QuotaCompareView(QWidget):
         line=QHBoxLayout();line.setSpacing(5)
         self.readout=text_label('历史周期',12,True);self.readout.setFixedHeight(18);self.readout.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Fixed);line.addWidget(self.readout,1)
         self.legend=QWidget();legend=QHBoxLayout(self.legend);legend.setContentsMargins(0,0,0,0);legend.setSpacing(4)
-        for title,color in [('已用',ACCENT),('推测',SELECTED)]:
+        for title,color in [('已用',ACCENT),('容量估算',SELECTED)]:
             swatch=QWidget();swatch.setFixedSize(7,7);set_theme_style(swatch,f'background:{color};border-radius:2px;');legend.addWidget(swatch);legend.addWidget(text_label(title))
         line.addWidget(self.legend);box.addLayout(line)
         self.plot=CyclePlot();self.plot.selected.connect(self.select_id);box.addWidget(self.plot);layout.insertWidget(layout.indexOf(comparison),chart)
@@ -243,8 +253,7 @@ class QuotaCompareView(QWidget):
         if self.actions is None:
             self.actions=CostActions(anchor,(('估算与对比条件',self.show_rules),('官方 Credits 价表',self.show_rates)))
             self.destroyed.connect(self.actions.deleteLater)
-        if self.actions.isVisible():self.actions.close()
-        else:self.actions.open()
+        self.actions.toggle()
     def subpage_host(self):
         ancestor=self.parentWidget()
         while ancestor is not None:
@@ -271,8 +280,8 @@ class QuotaCompareView(QWidget):
         for page in host.findChildren(OfficialRatesPage):page.close()
         self.explanation=ExplanationOverlay(host,'估算与对比条件',[
             ('估算总量','已记录的额度下降达到 5 个百分点，且对应 Token 记录完整、额度新鲜、读数连续。'),
-            ('同条件对比',f'周剩余降到 {STRICT_BADGE_REMAINING}% 后才判断是否提醒涨跌。优先选最近的可比周期，两轮需有足够读数，且套餐、重置类型和用法相近。缺失档位保留为未知。'),
-            ('参考差异',f'两轮各按当轮用法估算。当前周期至少观察 {REFERENCE_BADGE_DROP} 个百分点，且最近三次估算趋稳后显示差异。'),
+            ('同条件对比',f'周剩余降到 {STRICT_BADGE_REMAINING}% 后才提示涨跌。至少配对三段用法相近的有效记录，且方向一致、估算范围不重叠。'),
+            ('参考差异',f'每段至少观察 5 个百分点，取多段中位数。两轮各按当轮用法估算，积累 {REFERENCE_BADGE_DROP} 个有效百分点且估算趋稳后显示参考差异。'),
             ('本轮记录',self.quality)])
     def set_snapshot(self,snapshot):
         self.history=snapshot.get('quota_history') or {};self.cycles=self.history.get('cycles') or []
@@ -291,9 +300,16 @@ class QuotaCompareView(QWidget):
         rank=index+(1 if self.cycles and self.cycles[0]['closed'] else 0)
         return '上一轮额度' if rank<=1 else f'前{rank}轮额度'
     def select_current(self,*args):
-        self.selected_id=self.choice.currentData();self.update_selected(animate=True)
+        # The window and chart stay visible while the selected cycle settles.
+        # A caption crossfade makes both dates faint during consecutive clicks.
+        self.selected_id=self.choice.currentData()
+        enabled=self.updatesEnabled()
+        if enabled:self.setUpdatesEnabled(False)
+        try:self.update_selected()
+        finally:
+            if enabled:self.setUpdatesEnabled(True)
     def select_id(self,key):self.choice.setCurrentIndex(self.choice.findData(key))
-    def update_selected(self,animate=False):
+    def update_selected(self):
         c=next((c for c in self.cycles if c['id']==self.selected_id),None)
         self.choice.setEnabled(bool(self.cycles));self.plot.set_data(self.cycles,self.selected_id)
         index=self.choice.currentIndex();self.previous.setEnabled(index>=0 and index<len(self.cycles)-1);self.next.setEnabled(index>0)
@@ -302,6 +318,10 @@ class QuotaCompareView(QWidget):
         older=baseline or older
         current_total=c.get('estimated_total') if c else None
         previous_total=older.get('estimated_total') if older else None
+        matched=(c or {}).get('segment_comparison',{})
+        if matched.get('sign'):
+            current_total=round(matched['current']['total'])
+            previous_total=round(matched['previous']['total'])
         self.capacity_pair.setVisible(bool(older and (current_total or previous_total)))
         self.current_capacity.setText(compact_tokens(current_total) if current_total else '—')
         self.previous_capacity.setText(compact_tokens(previous_total) if previous_total else '—')
@@ -316,8 +336,10 @@ class QuotaCompareView(QWidget):
                                (' · 未达卡片提示门槛' if change is not None and abs(change)<REFERENCE_BADGE_MIN else ' · 按各自用法'))
         if observing:self.reference.setText('参考差异观察中')
         baseline_note=('对照'+cycle_label(older)+'。') if older else ''
-        self.reference.setToolTip(baseline_note+(observing or reference['reason']))
-        self.reference.setAccessibleDescription(baseline_note+(observing or reference['reason']))
+        reference_note=baseline_note+(observing or reference['reason'])
+        if c and 'segments' in c:reference_note=segment_hover(c,matched,matched.get('reason',''))+'\n'+reference_note
+        self.reference.setToolTip(reference_note)
+        self.reference.setAccessibleDescription(reference_note)
         presentation=cycle_messages(c,self.history,older)
         self.estimate_hint.setText(presentation['estimate']);self.estimate_hint.setVisible(not c or not c.get('estimated_total'));self.comparison.setText(presentation['title']);self.comparison_reason.setText(presentation['reason'])
         self.coverage.setVisible(presentation['show_coverage']);self.coverage_text.setVisible(presentation['show_coverage'])
@@ -325,7 +347,7 @@ class QuotaCompareView(QWidget):
         if not c:
             self.choice.title='暂无额度周期';self.choice.animate_caption(self.choice.title,False);self.period_line.setText('重置后开始记录新一轮')
             self.metrics.set_values('—','—');self.quality='缺少额度记录，无法只靠 Token 还原总量。';return
-        self.choice.title=quota_text(c);self.choice.animate_caption(self.choice.title,animate)
+        self.choice.title=quota_text(c);self.choice.animate_caption(self.choice.title,False)
         kind={'natural':'自然重置','extra':'额外补充','inferred':'起点推定','changed':'套餐或窗口变化'}.get(c['kind'],'起点推定')
         self.period_line.setText(kind);self.period_line.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.metrics.set_values(compact_tokens(c['used']),compact_tokens(c['estimated_total']) if c['estimated_total'] else '—')
