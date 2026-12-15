@@ -1,3 +1,7 @@
+# macOS 窗口行为上游 PR（2026-12-16）
+
+第二批「窗口行为」已作为[上游 #36](https://github.com/Wunsch2048/codex-bailong-desktop-pet/pull/36)提交，分支 `macos-pr4-window`（`af65420`），基于上游 v1.11.0。fork 上的 Windows 和 Linux CI 均通过，Mac 源码检查对照上游 main 没有新增失败，实机探针通过。范围、与 fork 代码的差异、踩坑和后续批次（系统服务、构建脚本与文档）见 [docs/MACOS_MAINTAINER.md](docs/MACOS_MAINTAINER.md) 的「第二批上游 PR：窗口行为」。上游合入后，下次同步按那里的说明处理冲突和重复测试。
+
 # macOS 1.11.0 同步（2026-12-16）
 
 分支 `codex/macos-1.11.0` 在 fork main 上合并上游 main `f8577f5`（v1.11.0），2026-12-16 通过 fork PR #8 以合并提交方式并入 main，同日公开 [1.11.0-mac.1](https://github.com/Kki1ds/codex-bailong-desktop-pet/releases/tag/v1.11.0-mac.1) 预发布，标签指向 `3245b1b`，DMG 和校验文件已匿名下载核验。验收记录见 [docs/releases/v1.11.0-mac.1.md](docs/releases/v1.11.0-mac.1.md)。1.10.0-mac.1 没有公开发布，下一个公开版直接用 1.11.0-mac.1。`check_source.py --macos` 已全部通过，真实 Cocoa 下的右键胶囊探针也正常。测试包在 `release/macos-1.11.0-20261216-004720`，签名和校验已核对。实机探针已验证三档窗口层级、菜单栏菜单内容和全屏让位；用户实机确认测试包右键正常，新的状态提醒和动效自然。菜单栏图标双击不能找回组件，这是最初 Mac 移植就有的问题；经用户确认按 macOS 习惯处理，点击图标只打开菜单，找回组件用菜单项或再次打开 App。人物前后顺序还没测。冲突处理、跳过的 Windows 专用测试和发布前待办见 docs/MACOS_MAINTAINER.md 的「1.11.0 同步」。
