@@ -4,7 +4,7 @@
 
 ## 1.10.0 同步（2026-12-03）
 
-- 分支 `codex/macos-1.10.0` 合并上游 main `96c3c02`（发布标签 v1.10.0 为 `9394b91`），Mac 版本由 `version.py` 推出 1.10.0-mac.1。尚未构建、发布或合入 fork main。
+- 分支 `codex/macos-1.10.0` 合并上游 main `96c3c02`（发布标签 v1.10.0 为 `9394b91`），Mac 版本由 `version.py` 推出 1.10.0-mac.1。2026-12-16 经用户确认，通过 fork PR #7 以合并提交方式并入 main，尚未发布。CI 上 Windows、Linux 偶有超时或进程意外退出，同一提交重跑可通过；macOS 任务多次因 GitHub 没有空闲的 arm64 运行机器未能开始，Mac 以本地 `check_source.py --macos` 和真机右键验收为准。
 - 上游已收下 PR #30、#31：`platform_paths.app_root()`（只有真实 `Name.app/Contents/MacOS` 才映射到 Resources）、`storage_locations.system_alias()`、`typography` 的 Mac 备用字体、FFmpeg 选择框和 afplay 点击音效，合并时这些地方都以上游实现为准。`platform_paths.py` 只在上游函数之外叠加 fork 的 `install_root`、LaunchAgent 系列和 `background_python`。
 - 上游 v1.10.0 在置顶时用 `WindowAPI.stack_topmost_below` 把人物和卡片保持在相邻层级，并在 `record_state` 里定时修正。Mac 由 AppKit 窗口层级和 `can_raise_bubble` 处理置顶，所以 `stack_roots` 先判断 `self.api is None`，再走 Mac 分支，置顶时直接返回；`sync_attached_panel_stack` 对没有 Windows API 的置顶同样直接返回。这个顺序还能让上游用假对象构造的 `test_surface_policy` 不用改。
 - 托盘菜单改用上游的 `popup_motion.ContextMenu`，同时保留 Mac 菜单栏只在双击时恢复的规则。菜单栏菜单走原生 NSMenu，还没在真机上点开核对。
