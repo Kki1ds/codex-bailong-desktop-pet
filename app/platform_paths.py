@@ -23,12 +23,6 @@ def local_appdata(fallback=None):
 
 def data_dir(fallback=None):return local_appdata(fallback)/APP_ID
 
-def install_root():
-    if WINDOWS:
-        from storage_locations import install_root as registered_root
-        return registered_root()
-    return local_appdata()/'Programs'/APP_ID
-
 def startup_folder():
     """Windows per-user Startup folder; macOS uses a LaunchAgent instead."""
     return Path(os.environ['APPDATA'])/'Microsoft/Windows/Start Menu/Programs/Startup'
